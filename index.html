@@ -773,20 +773,15 @@
           addFloatText(item.x, item.y, 'MAGNET 6s!', '#fca5a5');
         } else if (item.type === 'shield') {
           activeBoosts.shieldHits = 1;
+          activeBoosts.shieldUntil = now + 7000;
           sfx.boost();
           spawnParticles(item.x, item.y, '#60a5fa', 16);
-          addFloatText(item.x, item.y, 'SHIELD ON!', '#93c5fd');
+          addFloatText(item.x, item.y, 'SHIELD 7s!', '#93c5fd');
         } else if (item.type === 'slowmo') {
           activeBoosts.slowMoUntil = now + 5000;
           sfx.boost();
           spawnParticles(item.x, item.y, '#67e8f9', 16);
           addFloatText(item.x, item.y, 'SLOW-MO 5s!', '#a5f3fc');
-        }else if (item.type === 'shield') {
-          activeBoosts.shieldHits = 1;
-          activeBoosts.shieldUntil = now + 7000;
-          sfx.boost();
-          spawnParticles(item.x, item.y, '#60a5fa', 16);
-          addFloatText(item.x, item.y, 'SHIELD 7s!', '#93c5fd');
         } else {
           // Hazard: coal or grinch snowball
           if (activeBoosts.shieldHits > 0 && now < activeBoosts.shieldUntil) {
@@ -795,7 +790,7 @@
             sfx.shieldBreak();
             spawnParticles(item.x, item.y, '#60a5fa', 18);
             addFloatText(item.x, item.y, 'BLOCKED!', '#93c5fd');
-          }else {
+          } else {
             lives -= 1;
             combo = 0;
             sfx.hit();
@@ -897,6 +892,12 @@
           if (ft.life <= 0) floatTexts.splice(i, 1);
         }
 
+        // Expire shield automatically after 7s
+        if (activeBoosts.shieldHits > 0 && now >= activeBoosts.shieldUntil) {
+          activeBoosts.shieldHits = 0;
+          activeBoosts.shieldUntil = 0;
+        }
+
         updateBoostsUI(now);
       }
 
@@ -933,7 +934,7 @@
         ctx.save();
         ctx.translate(player.x, player.y);
 
-        // Shield aura
+        // Shield aura (blue circle)
         if (activeBoosts.shieldHits > 0 && now < activeBoosts.shieldUntil) {
           ctx.beginPath();
           ctx.arc(0, 0, 48, 0, Math.PI * 2);
