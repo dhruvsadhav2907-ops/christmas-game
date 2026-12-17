@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Santa's Gift Rush</title>
+    <!-- Festive Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+    <style>
+        /* CSS Reset & Base Styles */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        :root {
+            --bg-night-top: #071324;
+            --bg-night-mid: #102a4c;
+            --bg-night-bot: #1e4875;
+            --festive-red: #e63946;
+            --festive-red-dark: #b91c29;
+            --festive-green: #2a9d8f;
+            --festive-green-dark: #1d7066;
+            --festive-gold: #ffb703;
+            --festive-gold-dark: #fb8500;
+            --snow-white: #f8fafc;
+            --glass-bg: rgba(13, 33, 61, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.22);
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(180deg, var(--bg-night-top) 0%, var(--bg-night-mid) 55%, var(--bg-night-bot) 100%);
+            font-family: 'Fredoka', sans-serif;
+            color: var(--snow-white);
+            touch-action: none; /* Prevent browser pull-to-refresh / pinch-zoom on mobile */
+        }
+
+        /* Main Game Container */
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        /* Responsive Canvas */
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* Top HUD Bar */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 12px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .hud-pill {
+            background: rgba(9, 25, 48, 0.78);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 2px solid var(--glass-border);
+            border-radius: 999px;
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            transition: transform 0.15s ease;
+        }
+
+        .hud-pill.pop {
+            transform: scale(1.15);
+        }
+
+        .hud-label {
+            color: #93c5fd;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .hud-value {
+            color: #ffffff;
+            font-size: 1.15rem;
+            font-weight: 700;
+        }
+
+        /* Active 2X Multiplier Badge */
+        #multiplier-badge {
+            background: linear-gradient(135deg, #ffd166 0%, #f77f00 100%);
+            color: #1f1300;
+            border: 2px solid #fff3b0;
+            font-weight: 700;
+            animation: pulseGlow 0.9s infinite alternate;
+            display: none;
+        }
+
+        @keyframes pulseGlow {
+            from { transform: scale(1); box-shadow: 0 0 8px rgba(255, 183, 3, 0.6); }
+            to { transform: scale(1.08); box-shadow: 0 0 18px rgba(255, 183, 3, 0.95); }
+        }
+
+        /* Icon Buttons (Audio, Pause) */
+        .icon-btn {
+            background: rgba(9, 25, 48, 0.82);
+            border: 2px solid var(--glass-border);
+            color: white;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            transition: transform 0.12s ease, background 0.2s ease;
+        }
+
+        .icon-btn:hover {
+            background: rgba(25, 58, 104, 0.92);
+            transform: translateY(-2px);
+        }
+
+        .icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* Overlay Screens (Start, Game Over, Pause) */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 15, 30, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 20;
+            transition: opacity 0.25s ease;
+        }
+
+        .overlay-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-card {
+            background: linear-gradient(180deg, rgba(18, 45, 82, 0.96) 0%, rgba(10, 26, 50, 0.98) 100%);
+            border: 3px solid rgba(255, 255, 255, 0.25);
+            border-radius: 28px;
+            max-width: 460px;
+            width: 100%;
+            padding: 28px 24px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            position: relative;
+            animation: cardFloatIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes cardFloatIn {
+            from { opacity: 0; transform: translateY(24px) scale(0.94); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        /* Festive Title Typography */
+        .game-title {
+            font-family: 'Mountains of Christmas', cursive;
+            font-size: clamp(2.4rem, 7vw, 3.4rem);
+            line-height: 1.05;
+            color: #ffffff;
+            text-shadow: 0 4px 0 #b91c29, 0 8px 20px rgba(0, 0, 0, 0.5);
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            color: #bae6fd;
+            font-size: 0.98rem;
+            margin-bottom: 20px;
+        }
+
+        /* Legend / Guide Grid on Start Screen */
+        .legend-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 22px;
+            text-align: left;
+        }
+
+        .legend-item {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 14px;
+            padding: 9px 11px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .legend-emoji {
+            font-size: 1.65rem;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+
+        .legend-info strong {
+            display: block;
+            font-size: 0.88rem;
+            color: #ffffff;
+        }
+
+        .legend-info span {
+            font-size: 0.76rem;
+            color: #cbd5e1;
+        }
+
+        /* Controls Hint */
+        .controls-hint {
+            background: rgba(255, 183, 3, 0.14);
+            border: 1px dashed rgba(255, 183, 3, 0.45);
+            border-radius: 12px;
+            padding: 8px 12px;
+            font-size: 0.84rem;
+            color: #fde68a;
+            margin-bottom: 22px;
+        }
+
+        /* Festive 3D Arcade Buttons */
+        .btn-primary {
+            width: 100%;
+            background: linear-gradient(180deg, #ff4d5a 0%, var(--festive-red) 100%);
+            color: white;
+            border: none;
+            border-bottom: 5px solid var(--festive-red-dark);
+            border-radius: 18px;
+            padding: 15px 24px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(230, 57, 70, 0.45);
+            transition: transform 0.1s ease, filter 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-primary:hover {
+            filter: brightness(1.07);
+            transform: translateY(-2px);
+        }
+
+        .btn-primary:active {
+            transform: translateY(3px);
+            border-bottom-width: 2px;
+        }
+
+        .btn-secondary {
+            width: 100%;
+            margin-top: 12px;
+            background: linear-gradient(180deg, #34b3a3 0%, var(--festive-green) 100%);
+            color: white;
+            border: none;
+            border-bottom: 4px solid var(--festive-green-dark);
+            border-radius: 16px;
+            padding: 12px 20px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.05rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 8px 18px rgba(42, 157, 143, 0.35);
+            transition: transform 0.1s ease, filter 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-secondary:hover {
+            filter: brightness(1.07);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary:active {
+            transform: translateY(2px);
+            border-bottom-width: 2px;
+        }
+
+        /* Score Summary Cards on Game Over */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin: 18px 0;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.09);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 16px;
+            padding: 14px 10px;
+        }
+
+        .stat-box .label {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            color: #93c5fd;
+            letter-spacing: 0.05em;
+        }
+
+        .stat-box .val {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin-top: 2px;
+        }
+
+        .new-record-badge {
+            display: inline-block;
+            background: linear-gradient(90deg, #ffb703, #fb8500);
+            color: #1f1300;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 999px;
+            margin-bottom: 10px;
+            animation: pulseGlow 0.8s infinite alternate;
+        }
+
+        /* Toast notification for Share Link / Score copy */
+        #toast {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: #10b981;
+            color: #042f2e;
+            font-weight: 700;
+            padding: 11px 22px;
+            border-radius: 999px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+            z-index: 50;
+            opacity: 0;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.25s ease;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        #toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 520px) {
+            #hud {
+                padding: 10px 10px;
+            }
+            .hud-pill {
+                padding: 5px 10px;
+                font-size: 0.88rem;
+            }
+            .hud-label {
+                display: none;
+            }
+            .modal-card {
+                padding: 22px 18px;
+            }
+            .legend-grid {
+                gap: 8px;
+            }
+            .legend-item {
+                padding: 7px 9px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-wrapper">
+        <!-- Top Heads-Up Display -->
+        <header id="hud">
+            <div class="hud-group">
+                <div class="hud-pill" id="score-pill" title="Current Score">
+                    <span>🎁</span>
+                    <span class="hud-label">Score</span>
+                    <span class="hud-value" id="hud-score">0</span>
+                </div>
+                <div class="hud-pill" title="Best Score">
+                    <span>🏆</span>
+                    <span class="hud-label">Best</span>
+                    <span class="hud-value" id="hud-best">0</span>
+                </div>
+                <div class="hud-pill" id="multiplier-badge">
+                    <span>⭐ 2X</span>
+                </div>
+            </div>
+
+            <div class="hud-group">
+                <div class="hud-pill" title="Level">
+                    <span class="hud-label">Lvl</span>
+                    <span class="hud-value" id="hud-level">1</span>
+                </div>
+                <div class="hud-pill" id="lives-pill" title="Lives Remaining">
+                    <span id="hud-lives">❤️❤️❤️</span>
+                </div>
+                <button class="icon-btn" id="btn-mute" aria-label="Toggle Sound" title="Mute / Unmute">
+                    <!-- Sound On SVG -->
+                    <svg id="icon-sound-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <!-- Sound Off SVG -->
+                    <svg id="icon-sound-off" style="display:none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+                <button class="icon-btn" id="btn-pause" aria-label="Pause Game" title="Pause">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                        <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Game Canvas -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- START SCREEN OVERLAY -->
+        <div id="start-screen" class="overlay-screen">
+            <div class="modal-card">
+                <div style="font-size: 2.8rem; margin-bottom: 4px;">🎅🛷✨</div>
+                <h1 class="game-title">Santa's Gift Rush</h1>
+                <p class="subtitle">Catch falling gifts before Christmas Eve ends!</p>
+
+                <div class="legend-grid">
+                    <div class="legend-item">
+                        <div class="legend-emoji">🎁</div>
+                        <div class="legend-info">
+                            <strong>Gifts</strong>
+                            <span>+10 to +30 pts</span>
+                        </div>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-emoji">🌟</div>
+                        <div class="legend-info">
+                            <strong>Golden Star</strong>
+                            <span>2X Points (8s)</span>
+                        </div>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-emoji">🍬</div>
+                        <div class="legend-info">
+                            <strong>Candy Cane</strong>
+                            <span>+1 Extra Life</span>
+                        </div>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-emoji">🪨</div>
+                        <div class="legend-info">
+                            <strong>Coal / Snowball</strong>
+                            <span>Dodge! -1 Life</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="controls-hint">
+                    🖱️ <strong>Desktop:</strong> Move Mouse or ◀ ▶ Arrow Keys<br>
+                    📱 <strong>Mobile:</strong> Drag anywhere on screen
+                </div>
+
+                <button class="btn-primary" id="btn-start">
+                    <span>🎄</span> START SLEIGH RIDE
+                </button>
+                <button class="btn-secondary" id="btn-share-invite">
+                    <span>🔗</span> Share Game Link
+                </button>
+            </div>
+        </div>
+
+        <!-- PAUSE SCREEN OVERLAY -->
+        <div id="pause-screen" class="overlay-screen hidden">
+            <div class="modal-card">
+                <div style="font-size: 2.6rem; margin-bottom: 6px;">⏸️❄️</div>
+                <h2 class="game-title" style="font-size: 2.6rem;">Game Paused</h2>
+                <p class="subtitle">Take a warm sip of hot cocoa!</p>
+                <button class="btn-primary" id="btn-resume">
+                    <span>▶️</span> RESUME GAME
+                </button>
+                <button class="btn-secondary" id="btn-restart-pause">
+                    <span>🔄</span> Restart Run
+                </button>
+            </div>
+        </div>
+
+        <!-- GAME OVER SCREEN OVERLAY -->
+        <div id="gameover-screen" class="overlay-screen hidden">
+            <div class="modal-card">
+                <div id="new-record-tag" class="new-record-badge" style="display: none;">🎉 NEW HIGH SCORE! 🎉</div>
+                <div style="font-size: 2.6rem; margin-bottom: 4px;">🎄🎅🔔</div>
+                <h2 class="game-title" style="font-size: 2.7rem;">Sleigh Run Over!</h2>
+                <p class="subtitle" id="gameover-rank">Santa's Little Helper</p>
+
+                <div class="stats-row">
+                    <div class="stat-box">
+                        <div class="label">Final Score</div>
+                        <div class="val" id="final-score">0</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="label">Best Score</div>
+                        <div class="val" id="final-best">0</div>
+                    </div>
+                </div>
+
+                <button class="btn-primary" id="btn-play-again">
+                    <span>🔄</span> PLAY AGAIN
+                </button>
+                <button class="btn-secondary" id="btn-share-score">
+                    <span>📤</span> Share Score & Link
+                </button>
+            </div>
+        </div>
+
+        <!-- Toast Feedback Banner -->
+        <div id="toast">Link copied to clipboard!</div>
+    </div>
+
+    <script>
+        /**
+         * SANTA'S GIFT RUSH
+         * Self-contained Festive Arcade Game
+         * Features:
+         * - Web Audio API Synthesizer (Festive chimes, powerup fanfares, coal thuds, level up jingles)
+         * - Responsive Canvas with Retina/High-DPI support
+         * - Multi-layer Parallax Winter Night Background + Falling Snow
+         * - Smooth Keyboard, Mouse, and Touch Controls
+         * - Progressive Difficulty Scaling + Combo Multiplier System
+         */
+
+        // ==========================================
+        // 1. WEB AUDIO API FESTIVE SOUND ENGINE
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = localStorage.getItem('santas_rush_muted') === 'true';
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                localStorage.setItem('santas_rush_muted', this.muted);
+                return this.muted;
+            }
+
+            playTone(freq, type, duration, startTimeOffset = 0, vol = 0.18) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                try {
+                    const now = this.ctx.currentTime + startTimeOffset;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + duration + 0.02);
+                } catch (e) {
+                    // Fail silently if audio blocked
+                }
+            }
+
+            // Bright sleigh bell chime when catching a gift
+            playGiftCatch(combo = 1) {
+                const pitchBoost = Math.min(combo * 22, 260);
+                this.playTone(659.25 + pitchBoost, 'sine', 0.16, 0, 0.16);      // E5
+                this.playTone(987.77 + pitchBoost, 'triangle', 0.22, 0.04, 0.12); // B5
+            }
+
+            // Magical sparkle arpeggio for Golden Star / Candy Cane
+            playPowerup() {
+                const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51]; // C5 E5 G5 C6 E6
+                notes.forEach((freq, idx) => {
+                    this.playTone(freq, 'sine', 0.22, idx * 0.045, 0.16);
+                });
+            }
+
+            // Dull low thud when hitting coal or snowball
+            playHitObstacle() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(42, now + 0.28);
+
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.32);
+                } catch (e) {}
+            }
+
+            // Soft swoosh when a gift drops into the snow
+            playMiss() {
+                this.playTone(260, 'triangle', 0.18, 0, 0.09);
+                this.playTone(195, 'triangle', 0.22, 0.08, 0.08);
+            }
+
+            // Festive Jingle Bells snippet on Level Up or Start
+            playJingle() {
+                // E E E - E E E - E G C D E
+                const melody = [
+                    { f: 659.25, t: 0.00, d: 0.14 },
+                    { f: 659.25, t: 0.16, d: 0.14 },
+                    { f: 659.25, t: 0.32, d: 0.26 },
+                    { f: 659.25, t: 0.62, d: 0.14 },
+                    { f: 659.25, t: 0.78, d: 0.14 },
+                    { f: 659.25, t: 0.94, d: 0.26 }
+                ];
+                melody.forEach(n => this.playTone(n.f, 'triangle', n.d, n.t, 0.14));
+            }
+
+            // Game Over descending melody
+            playGameOver() {
+                const notes = [440, 392, 349.23, 293.66];
+                notes.forEach((f, i) => this.playTone(f, 'triangle', 0.28, i * 0.16, 0.16));
+            }
+        }
+
+        // ==========================================
+        // 2. GAME STATE & CONFIGURATION
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const sound = new SoundEngine();
+
+        const STORAGE_KEY_HIGHSCORE = 'santas_gift_rush_highscore_v1';
+
+        const gameState = {
+            status: 'START', // 'START', 'PLAYING', 'PAUSED', 'GAMEOVER'
+            score: 0,
+            highScore: parseInt(localStorage.getItem(STORAGE_KEY_HIGHSCORE) || '0', 10),
+            lives: 3,
+            maxLives: 5,
+            level: 1,
+            combo: 0,
+            doublePointsTimer: 0, // seconds remaining
+            screenShake: 0,
+            lastTime: 0,
+            spawnTimer: 0,
+            width: window.innerWidth,
+            height: window.innerHeight,
+            groundHeight: 68
+        };
+
+        // Player (Santa's Sleigh)
+        const player = {
+            x: window.innerWidth / 2,
+            y: window.innerHeight - 105,
+            width: 112,
+            height: 54,
+            targetX: window.innerWidth / 2,
+            vx: 0,
+            speed: 720,
+            tilt: 0,
+            flashTimer: 0
+        };
+
+        // Input tracking
+        const keys = { left: false, right: false };
+        let isPointerDown = false;
+
+        // Entity pools
+        let fallingItems = [];
+        let particles = [];
+        let floatingTexts = [];
+        let snowflakes = [];
+        let stars = [];
+
+        // Item Definitions
+        const ITEM_TYPES = [
+            { id: 'gift_red',    emoji: '🎁', points: 10, weight: 38, radius: 24, speedMult: 1.0,  isGood: true,  label: '+10' },
+            { id: 'gift_gold',   emoji: '🎀', points: 20, weight: 22, radius: 25, speedMult: 1.15, isGood: true,  label: '+20' },
+            { id: 'gingerbread', emoji: '🍪', points: 25, weight: 14, radius: 24, speedMult: 1.22, isGood: true,  label: '+25' },
+            { id: 'star',        emoji: '🌟', points: 30, weight: 6,  radius: 26, speedMult: 1.28, isGood: true,  powerup: '2X',   label: '2X POINTS!' },
+            { id: 'candycane',   emoji: '🍬', points: 15, weight: 5,  radius: 25, speedMult: 1.20, isGood: true,  powerup: 'LIFE', label: '+1 LIFE!' },
+            { id: 'coal',        emoji: '🪨', points: 0,  weight: 14, radius: 23, speedMult: 1.12, isGood: false, label: 'COAL! -1 ❤️' },
+            { id: 'grinchball',  emoji: '🤢', points: 0,  weight: 7,  radius: 24, speedMult: 1.32, isGood: false, label: 'SLIME BALL! -1 ❤️' }
+        ];
+
+        // ==========================================
+        // 3. RESIZE & ENVIRONMENT INITIALIZATION
+        // ==========================================
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            gameState.width = window.innerWidth;
+            gameState.height = window.innerHeight;
+
+            canvas.width = gameState.width * dpr;
+            canvas.height = gameState.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Responsive sleigh size
+            player.width = gameState.width < 500 ? 94 : 118;
+            player.height = gameState.width < 500 ? 46 : 56;
+            gameState.groundHeight = gameState.width < 500 ? 56 : 70;
+            player.y = gameState.height - gameState.groundHeight - player.height * 0.65;
+
+            // Clamp player inside screen
+            player.x = Math.max(player.width / 2, Math.min(gameState.width - player.width / 2, player.x));
+            player.targetX = player.x;
+        }
+
+        function initAtmosphere() {
+            // Twinkling background stars
+            stars = [];
+            const starCount = Math.floor((gameState.width * gameState.height) / 14000);
+            for (let i = 0; i < starCount; i++) {
+                stars.push({
+                    x: Math.random() * gameState.width,
+                    y: Math.random() * (gameState.height * 0.65),
+                    size: Math.random() * 2.2 + 0.6,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: Math.random() * 2 + 1
+                });
+            }
+
+            // Falling snow particles
+            snowflakes = [];
+            const flakeCount = gameState.width < 600 ? 65 : 110;
+            for (let i = 0; i < flakeCount; i++) {
+                snowflakes.push({
+                    x: Math.random() * gameState.width,
+                    y: Math.random() * gameState.height,
+                    radius: Math.random() * 3.2 + 1.2,
+                    speedY: Math.random() * 55 + 30,
+                    drift: Math.random() * 25 - 12,
+                    wobble: Math.random() * Math.PI * 2,
+                    opacity: Math.random() * 0.6 + 0.3
+                });
+            }
+        }
+
+        // ==========================================
+        // 4. UI & HUD UPDATES
+        // ==========================================
+        const elHudScore = document.getElementById('hud-score');
+        const elHudBest = document.getElementById('hud-best');
+        const elHudLevel = document.getElementById('hud-level');
+        const elHudLives = document.getElementById('hud-lives');
+        const elScorePill = document.getElementById('score-pill');
+        const elMultiplierBadge = document.getElementById('multiplier-badge');
+
+        function updateHUD() {
+            elHudScore.textContent = gameState.score;
+            elHudBest.textContent = gameState.highScore;
+            elHudLevel.textContent = gameState.level;
+
+            // Render hearts cleanly
+            let heartsStr = '';
+            for (let i = 0; i < gameState.lives; i++) heartsStr += '❤️';
+            if (gameState.lives <= 0) heartsStr = '💔';
+            elHudLives.textContent = heartsStr;
+
+            // 2X Powerup Indicator
+            if (gameState.doublePointsTimer > 0) {
+                elMultiplierBadge.style.display = 'flex';
+                elMultiplierBadge.innerHTML = `<span>🌟 2X (${Math.ceil(gameState.doublePointsTimer)}s)</span>`;
+            } else {
+                elMultiplierBadge.style.display = 'none';
+            }
+        }
+
+        function pulseScorePill() {
+            elScorePill.classList.remove('pop');
+            void elScorePill.offsetWidth; // trigger reflow
+            elScorePill.classList.add('pop');
+            setTimeout(() => elScorePill.classList.remove('pop'), 160);
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2600);
+        }
+
+        function updateMuteIcons() {
+            document.getElementById('icon-sound-on').style.display = sound.muted ? 'none' : 'block';
+            document.getElementById('icon-sound-off').style.display = sound.muted ? 'block' : 'none';
+        }
+
+        // ==========================================
+        // 5. GAME FLOW CONTROLS
+        // ==========================================
+        function startGame() {
+            sound.init();
+            sound.playJingle();
+
+            gameState.status = 'PLAYING';
+            gameState.score = 0;
+            gameState.lives = 3;
+            gameState.level = 1;
+            gameState.combo = 0;
+            gameState.doublePointsTimer = 0;
+            gameState.screenShake = 0;
+            gameState.spawnTimer = 0.2;
+
+            fallingItems = [];
+            particles = [];
+            floatingTexts = [];
+
+            player.x = gameState.width / 2;
+            player.targetX = player.x;
+            player.tilt = 0;
+            player.flashTimer = 0;
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('pause-screen').classList.add('hidden');
+
+            updateHUD();
+        }
+
+        function togglePause() {
+            if (gameState.status === 'PLAYING') {
+                gameState.status = 'PAUSED';
+                document.getElementById('pause-screen').classList.remove('hidden');
+            } else if (gameState.status === 'PAUSED') {
+                gameState.status = 'PLAYING';
+                gameState.lastTime = performance.now();
+                document.getElementById('pause-screen').classList.add('hidden');
+            }
+        }
+
+        function triggerGameOver() {
+            gameState.status = 'GAMEOVER';
+            sound.playGameOver();
+
+            let isNewRecord = false;
+            if (gameState.score > gameState.highScore) {
+                gameState.highScore = gameState.score;
+                localStorage.setItem(STORAGE_KEY_HIGHSCORE, gameState.highScore);
+                isNewRecord = true;
+            }
+
+            updateHUD();
+
+            document.getElementById('final-score').textContent = gameState.score;
+            document.getElementById('final-best').textContent = gameState.highScore;
+            document.getElementById('new-record-tag').style.display = isNewRecord ? 'inline-block' : 'none';
+
+            // Fun festive rank title based on score
+            let rank = "🧝 Apprentice Elf";
+            if (gameState.score >= 1000) rank = "👑 Legendary North Pole Hero!";
+            else if (gameState.score >= 600) rank = "🦌 Chief Reindeer Commander!";
+            else if (gameState.score >= 300) rank = "🎅 Master Gift Catcher!";
+            else if (gameState.score >= 120) rank = "⛄ Snowball Champion!";
+            document.getElementById('gameover-rank').textContent = rank;
+
+            document.getElementById('gameover-screen').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 6. SPAWNING & PARTICLE EFFECTS
+        // ==========================================
+        function spawnFallingItem() {
+            // Adjust weights dynamically as level increases (slightly more coal at higher levels)
+            const dynamicItems = ITEM_TYPES.map(item => {
+                let w = item.weight;
+                if (!item.isGood) {
+                    w += Math.min((gameState.level - 1) * 2.5, 16);
+                }
+                return { ...item, dynamicWeight: w };
+            });
+
+            const totalWeight = dynamicItems.reduce((sum, item) => sum + item.dynamicWeight, 0);
+            let rand = Math.random() * totalWeight;
+            let chosen = dynamicItems[0];
+
+            for (const item of dynamicItems) {
+                if (rand < item.dynamicWeight) {
+                    chosen = item;
+                    break;
+                }
+                rand -= item.dynamicWeight;
+            }
+
+            const margin = 38;
+            const x = margin + Math.random() * (gameState.width - margin * 2);
+            const baseSpeed = 195 + (gameState.level - 1) * 26;
+            const speedY = baseSpeed * chosen.speedMult * (0.92 + Math.random() * 0.2);
+
+            fallingItems.push({
+                ...chosen,
+                x: x,
+                y: -35,
+                speedY: speedY,
+                rotation: (Math.random() - 0.5) * 0.4,
+                rotSpeed: (Math.random() - 0.5) * 2.5,
+                wobblePhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function createBurstParticles(x, y, colors, count = 16) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+                const speed = 70 + Math.random() * 190;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 40,
+                    size: Math.random() * 5 + 3,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    alpha: 1,
+                    decay: 1.4 + Math.random() * 0.8
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = '#ffffff') {
+            floatingTexts.push({
+                x: x,
+                y: y,
+                text: text,
+                color: color,
+                alpha: 1,
+                vy: -65
+            });
+        }
+
+        // ==========================================
+        // 7. UPDATE LOOP (PHYSICS & COLLISIONS)
+        // ==========================================
+        function update(dt) {
+            // Always update background snow & stars for cozy ambiance
+            stars.forEach(s => {
+                s.phase += s.speed * dt;
+            });
+
+            snowflakes.forEach(flake => {
+                flake.wobble += dt * 1.8;
+                flake.y += flake.speedY * dt;
+                flake.x += (flake.drift + Math.sin(flake.wobble) * 18) * dt;
+
+                if (flake.y > gameState.height) {
+                    flake.y = -10;
+                    flake.x = Math.random() * gameState.width;
+                }
+                if (flake.x > gameState.width) flake.x = 0;
+                if (flake.x < 0) flake.x = gameState.width;
+            });
+
+            if (gameState.status !== 'PLAYING') return;
+
+            // Screen shake decay
+            if (gameState.screenShake > 0) {
+                gameState.screenShake = Math.max(0, gameState.screenShake - dt * 28);
+            }
+
+            // Player flash decay on damage
+            if (player.flashTimer > 0) {
+                player.flashTimer = Math.max(0, player.flashTimer - dt);
+            }
+
+            // Double Points timer
+            if (gameState.doublePointsTimer > 0) {
+                gameState.doublePointsTimer = Math.max(0, gameState.doublePointsTimer - dt);
+                updateHUD();
+            }
+
+            // Level Progression (every 150 points increases level)
+            const newLevel = Math.floor(gameState.score / 150) + 1;
+            if (newLevel > gameState.level) {
+                gameState.level = newLevel;
+                sound.playJingle();
+                addFloatingText(gameState.width / 2, gameState.height * 0.35, `🎄 LEVEL ${gameState.level}! FASTER! 🎄`, '#ffd166');
+                updateHUD();
+            }
+
+            // Player Movement (Keyboard vs Pointer)
+            const prevX = player.x;
+            if (keys.left) {
+                player.targetX -= player.speed * dt;
+            }
+            if (keys.right) {
+                player.targetX += player.speed * dt;
+            }
+
+            const halfW = player.width / 2;
+            player.targetX = Math.max(halfW, Math.min(gameState.width - halfW, player.targetX));
+
+            // Smooth interpolation toward targetX
+            player.x += (player.targetX - player.x) * Math.min(1, dt * 18);
+
+            // Sleigh tilt based on horizontal velocity
+            const velocityX = (player.x - prevX) / (dt || 0.016);
+            const targetTilt = Math.max(-0.22, Math.min(0.22, velocityX * 0.00032));
+            player.tilt += (targetTilt - player.tilt) * Math.min(1, dt * 12);
+
+            // Spawn Timer
+            gameState.spawnTimer -= dt;
+            if (gameState.spawnTimer <= 0) {
+                spawnFallingItem();
+                // Spawn rate speeds up with level
+                const minInterval = Math.max(0.32, 0.95 - (gameState.level - 1) * 0.075);
+                gameState.spawnTimer = minInterval * (0.75 + Math.random() * 0.5);
+            }
+
+            // Update Falling Items & Collision Detection
+            const catchBox = {
+                left: player.x - player.width * 0.46,
+                right: player.x + player.width * 0.46,
+                top: player.y - player.height * 0.45,
+                bottom: player.y + player.height * 0.35
+            };
+
+            for (let i = fallingItems.length - 1; i >= 0; i--) {
+                const item = fallingItems[i];
+                item.y += item.speedY * dt;
+                item.rotation += item.rotSpeed * dt;
+                item.wobblePhase += dt * 3;
+                item.x += Math.sin(item.wobblePhase) * 14 * dt;
+
+                // Check Catch Collision with Santa's Sleigh
+                const caught = (
+                    item.x + item.radius * 0.75 > catchBox.left &&
+                    item.x - item.radius * 0.75 < catchBox.right &&
+                    item.y + item.radius * 0.75 > catchBox.top &&
+                    item.y - item.radius * 0.75 < catchBox.bottom
+                );
+
+                if (caught) {
+                    handleItemCatch(item);
+                    fallingItems.splice(i, 1);
+                    continue;
+                }
+
+                // Check Ground Hit
+                if (item.y > gameState.height - gameState.groundHeight + 10) {
+                    if (item.isGood && !item.powerup) {
+                        // Missed a regular gift! Reset combo & minor visual puff
+                        gameState.combo = 0;
+                        sound.playMiss();
+                        createBurstParticles(item.x, gameState.height - gameState.groundHeight, ['#ffffff', '#bae6fd'], 7);
+                        addFloatingText(item.x, gameState.height - gameState.groundHeight - 15, 'Missed!', '#93c5fd');
+                    } else if (!item.isGood) {
+                        // Obstacle harmlessly buries into snow
+                        createBurstParticles(item.x, gameState.height - gameState.groundHeight, ['#94a3b8', '#cbd5e1'], 8);
+                    }
+                    fallingItems.splice(i, 1);
+                }
+            }
+
+            // Update Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 320 * dt; // gravity
+                p.alpha -= p.decay * dt;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            // Update Floating Texts
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.alpha -= 0.95 * dt;
+                if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        function handleItemCatch(item) {
+            if (!item.isGood) {
+                // Hit Coal or Grinch Slime Ball!
+                gameState.lives -= 1;
+                gameState.combo = 0;
+                gameState.screenShake = 12;
+                player.flashTimer = 0.45;
+                sound.playHitObstacle();
+
+                createBurstParticles(item.x, item.y, ['#ef4444', '#475569', '#1e293b'], 20);
+                addFloatingText(item.x, item.y - 20, item.label, '#ff6b6b');
+                updateHUD();
+
+                if (gameState.lives <= 0) {
+                    triggerGameOver();
+                }
+                return;
+            }
+
+            // Good item caught!
+            gameState.combo += 1;
+            const mult = gameState.doublePointsTimer > 0 ? 2 : 1;
+            const comboBonus = Math.min(Math.floor(gameState.combo / 5) * 5, 25);
+            const earned = (item.points + comboBonus) * mult;
+
+            gameState.score += earned;
+            if (gameState.score > gameState.highScore) {
+                gameState.highScore = gameState.score;
+                localStorage.setItem(STORAGE_KEY_HIGHSCORE, gameState.highScore);
+            }
+
+            if (item.powerup === '2X') {
+                gameState.doublePointsTimer = 8.0;
+                sound.playPowerup();
+                createBurstParticles(item.x, item.y, ['#ffd166', '#ffb703', '#ffffff'], 24);
+                addFloatingText(item.x, item.y - 24, '🌟 2X POINTS! 🌟', '#ffd166');
+            } else if (item.powerup === 'LIFE') {
+                sound.playPowerup();
+                createBurstParticles(item.x, item.y, ['#ff4d5a', '#ffffff', '#34d399'], 22);
+                if (gameState.lives < gameState.maxLives) {
+                    gameState.lives += 1;
+                    addFloatingText(item.x, item.y - 24, '❤️ +1 LIFE!', '#ff758f');
+                } else {
+                    gameState.score += 50;
+                    addFloatingText(item.x, item.y - 24, 'MAX LIVES! +50', '#6ee7b7');
+                }
+            } else {
+                sound.playGiftCatch(gameState.combo);
+                createBurstParticles(item.x, item.y, ['#ffd166', '#ff4d5a', '#34d399', '#ffffff'], 14);
+                const textLabel = mult > 1 ? `+${earned} (2X!)` : `+${earned}`;
+                addFloatingText(item.x, item.y - 18, textLabel, mult > 1 ? '#ffd166' : '#ffffff');
+            }
+
+            pulseScorePill();
+            updateHUD();
+        }
+
+        // ==========================================
+        // 8. RENDER LOOP (FESTIVE CANVAS GRAPHICS)
+        // ==========================================
+        function draw() {
+            const w = gameState.width;
+            const h = gameState.height;
+
+            ctx.save();
+
+            // Apply subtle camera shake on obstacle hit
+            if (gameState.screenShake > 0) {
+                const dx = (Math.random() - 0.5) * gameState.screenShake;
+                const dy = (Math.random() - 0.5) * gameState.screenShake;
+                ctx.translate(dx, dy);
+            }
+
+            // 1. Night Sky Gradient
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+            skyGrad.addColorStop(0, '#061121');
+            skyGrad.addColorStop(0.55, '#0f294a');
+            skyGrad.addColorStop(1, '#1d4673');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // 2. Twinkling Stars
+            stars.forEach(s => {
+                const alpha = 0.35 + Math.sin(s.phase) * 0.45;
+                ctx.fillStyle = `rgba(255, 250, 220, ${Math.max(0.1, alpha)})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 3. Glowing Full Moon
+            const moonX = w * 0.82;
+            const moonY = h * 0.18;
+            const moonRadius = Math.min(w, h) * 0.065;
+            const moonGlow = ctx.createRadialGradient(moonX, moonY, moonRadius * 0.4, moonX, moonY, moonRadius * 2.6);
+            moonGlow.addColorStop(0, 'rgba(255, 251, 214, 0.45)');
+            moonGlow.addColorStop(1, 'rgba(255, 251, 214, 0)');
+            ctx.fillStyle = moonGlow;
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, moonRadius * 2.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fef9c3';
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, moonRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 4. Distant Snowy Pine Hills Silhouette
+            drawBackgroundHills(w, h);
+
+            // 5. Snowy Ground Bank
+            const groundY = h - gameState.groundHeight;
+            const snowGrad = ctx.createLinearGradient(0, groundY, 0, h);
+            snowGrad.addColorStop(0, '#f8fafc');
+            snowGrad.addColorStop(0.4, '#e2e8f0');
+            snowGrad.addColorStop(1, '#cbd5e1');
+            ctx.fillStyle = snowGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, groundY + 8);
+            ctx.quadraticCurveTo(w * 0.25, groundY - 6, w * 0.5, groundY + 4);
+            ctx.quadraticCurveTo(w * 0.75, groundY + 12, w, groundY - 4);
+            ctx.lineTo(w, h);
+            ctx.lineTo(0, h);
+            ctx.closePath();
+            ctx.fill();
+
+            // 6. Santa's Sleigh (Player)
+            drawSantaSleigh();
+
+            // 7. Falling Gifts, Powerups & Obstacles
+            fallingItems.forEach(item => {
+                ctx.save();
+                ctx.translate(item.x, item.y);
+                ctx.rotate(item.rotation);
+
+                // Subtle festive aura behind power-ups
+                if (item.powerup) {
+                    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
+                    glow.addColorStop(0, item.powerup === '2X' ? 'rgba(255, 209, 102, 0.75)' : 'rgba(255, 77, 90, 0.75)');
+                    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 34, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.font = `${item.radius * 1.9}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(item.emoji, 0, 2);
+                ctx.restore();
+            });
+
+            // 8. Burst Particles
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 9. Floating Score Popups
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.font = '700 20px "Fredoka", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = 'rgba(7, 19, 36, 0.85)';
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            // 10. Foreground Falling Snowflakes
+            snowflakes.forEach(flake => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${flake.opacity})`;
+                ctx.beginPath();
+                ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            ctx.restore();
+        }
+
+        function drawBackgroundHills(w, h) {
+            const base = h - gameState.groundHeight;
+            ctx.fillStyle = '#13315c';
+            ctx.beginPath();
+            ctx.moveTo(0, base);
+            ctx.quadraticCurveTo(w * 0.2, base - 75, w * 0.45, base - 25);
+            ctx.quadraticCurveTo(w * 0.75, base - 95, w, base - 30);
+            ctx.lineTo(w, h);
+            ctx.lineTo(0, h);
+            ctx.closePath();
+            ctx.fill();
+
+            // Stylized Pine Trees along the ridge
+            const treePositions = [0.08, 0.16, 0.34, 0.68, 0.86, 0.93];
+            treePositions.forEach((ratio, idx) => {
+                const tx = w * ratio;
+                const ty = base - (idx % 2 === 0 ? 28 : 18);
+                const th = 42 + (idx % 3) * 10;
+
+                ctx.fillStyle = '#0b2545';
+                ctx.beginPath();
+                ctx.moveTo(tx, ty - th);
+                ctx.lineTo(tx - 18, ty);
+                ctx.lineTo(tx + 18, ty);
+                ctx.closePath();
+                ctx.fill();
+            });
+        }
+
+        function drawSantaSleigh() {
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.tilt);
+
+            // Blink effect if damaged recently
+            if (player.flashTimer > 0 && Math.floor(player.flashTimer * 16) % 2 === 0) {
+                ctx.globalAlpha = 0.45;
+            }
+
+            // 2X Star Aura around sleigh
+            if (gameState.doublePointsTimer > 0) {
+                const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, player.width * 0.72);
+                aura.addColorStop(0, 'rgba(255, 183, 3, 0.35)');
+                aura.addColorStop(1, 'rgba(255, 183, 3, 0)');
+                ctx.fillStyle = aura;
+                ctx.beginPath();
+                ctx.arc(0, 0, player.width * 0.72, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            const w = player.width;
+            const h = player.height;
+
+            // Golden Sleigh Runners (Bottom Skis)
+            ctx.strokeStyle = '#ffb703';
+            ctx.lineWidth = 4.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-w * 0.45, h * 0.46);
+            ctx.lineTo(w * 0.42, h * 0.46);
+            ctx.quadraticCurveTo(w * 0.56, h * 0.44, w * 0.54, h * 0.24);
+            ctx.stroke();
+
+            // Runner Struts
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-w * 0.25, h * 0.25);
+            ctx.lineTo(-w * 0.25, h * 0.46);
+            ctx.moveTo(w * 0.22, h * 0.25);
+            ctx.lineTo(w * 0.22, h * 0.46);
+            ctx.stroke();
+
+            // Santa Character Sitting Inside Sleigh
+            ctx.font = `${h * 0.78}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🎅', -w * 0.08, -h * 0.24);
+
+            // Toy Sack peeking behind Santa
+            ctx.fillStyle = '#92400e';
+            ctx.beginPath();
+            ctx.arc(-w * 0.28, -h * 0.06, h * 0.26, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Main Red Sleigh Body
+            const bodyGrad = ctx.createLinearGradient(0, -h * 0.2, 0, h * 0.32);
+            bodyGrad.addColorStop(0, '#ef233c');
+            bodyGrad.addColorStop(1, '#9b111e');
+            ctx.fillStyle = bodyGrad;
+
+            ctx.beginPath();
+            ctx.moveTo(-w * 0.46, -h * 0.16);
+            ctx.quadraticCurveTo(-w * 0.48, h * 0.28, -w * 0.22, h * 0.28);
+            ctx.lineTo(w * 0.32, h * 0.28);
+            ctx.quadraticCurveTo(w * 0.50, h * 0.26, w * 0.46, -h * 0.08);
+            ctx.quadraticCurveTo(w * 0.22, 0, 0, -h * 0.05);
+            ctx.quadraticCurveTo(-w * 0.25, -h * 0.08, -w * 0.46, -h * 0.16);
+            ctx.closePath();
+            ctx.fill();
+
+            // Gold Trim along Top Rim of Sleigh
+            ctx.strokeStyle = '#ffd166';
+            ctx.lineWidth = 3.5;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 9. MAIN ANIMATION LOOP
+        // ==========================================
+        function gameLoop(timestamp) {
+            if (!gameState.lastTime) gameState.lastTime = timestamp;
+            const dt = Math.min((timestamp - gameState.lastTime) / 1000, 0.05);
+            gameState.lastTime = timestamp;
+
+            update(dt);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // 10. EVENT LISTENERS (KEYBOARD, MOUSE, TOUCH, SHARE)
+        // ==========================================
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            initAtmosphere();
+        });
+
+        // Keyboard Arrow / A-D Controls
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                keys.left = true;
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                keys.right = true;
+            } else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+                if (gameState.status === 'PLAYING' || gameState.status === 'PAUSED') {
+                    togglePause();
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                keys.left = false;
+            } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                keys.right = false;
+            }
+        });
+
+        // Mouse & Touch Direct Tracking on Canvas
+        function updatePointerTarget(clientX) {
+            if (gameState.status !== 'PLAYING') return;
+            const rect = canvas.getBoundingClientRect();
+            player.targetX = clientX - rect.left;
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            updatePointerTarget(e.clientX);
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            isPointerDown = true;
+            updatePointerTarget(e.clientX);
+        });
+
+        window.addEventListener('mouseup', () => {
+            isPointerDown = false;
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                updatePointerTarget(e.touches[0].clientX);
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                updatePointerTarget(e.touches[0].clientX);
+            }
+        }, { passive: true });
+
+        // UI Button Listeners
+        document.getElementById('btn-start').addEventListener('click', startGame);
+        document.getElementById('btn-play-again').addEventListener('click', startGame);
+        document.getElementById('btn-restart-pause').addEventListener('click', startGame);
+        document.getElementById('btn-pause').addEventListener('click', togglePause);
+        document.getElementById('btn-resume').addEventListener('click', togglePause);
+
+        document.getElementById('btn-mute').addEventListener('click', () => {
+            sound.toggleMute();
+            updateMuteIcons();
+            if (!sound.muted) {
+                sound.playGiftCatch(1);
+            }
+        });
+
+        // Share Link / Score Helper (Uses Web Share API on mobile + reliable fallback copy)
+        async function shareGame(includeScore = false) {
+            const shareUrl = window.location.href;
+            const shareText = includeScore
+                ? `🎄 I scored ${gameState.score} points in Santa's Gift Rush! 🎅🛷 Can you beat my score? Play here:`
+                : `🎄 Play Santa's Gift Rush! Catch falling presents and dodge the coal! 🎅🎁`;
+
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: "Santa's Gift Rush",
+                        text: shareText,
+                        url: shareUrl
+                    });
+                    return;
+                } catch (err) {
+                    // User cancelled or share failed; fall back to clipboard copy
+                }
+            }
+
+            // Reliable Clipboard Copy using hidden textarea + execCommand('copy')
+            const textToCopy = `${shareText} ${shareUrl}`;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = textToCopy;
+            tempInput.style.position = 'fixed';
+            tempInput.style.left = '-9999px';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(includeScore ? '🎉 Score & link copied to clipboard!' : '🔗 Game link copied to clipboard!');
+            } catch (e) {
+                showToast('Copy the URL from your browser address bar to share!');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        document.getElementById('btn-share-invite').addEventListener('click', () => shareGame(false));
+        document.getElementById('btn-share-score').addEventListener('click', () => shareGame(true));
+
+        // Boot on Window Load
+        window.onload = function () {
+            resizeCanvas();
+            initAtmosphere();
+            updateMuteIcons();
+            updateHUD();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
