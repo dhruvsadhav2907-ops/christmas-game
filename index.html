@@ -371,7 +371,7 @@
           <div class="legend-item">🌟 <span>2X Points (8s)</span></div>
           <div class="legend-item">🍬 <span>+1 Life (Rarer later)</span></div>
           <div class="legend-item">🧲 <span>Gift Magnet (6s)</span></div>
-          <div class="legend-item">🛡️ <span>Frost Shield (1 Hit)</span></div>
+          <div class="legend-item">🛡️ <span>Frost Shield (7s / 1 Hit)</span></div>
           <div class="legend-item">❄️ <span>Slow-Mo (5s)</span></div>
           <div class="legend-item">⚡ <span>Faster at higher score!</span></div>
         </div>
@@ -503,7 +503,8 @@
         doublePointsUntil: 0,
         magnetUntil: 0,
         slowMoUntil: 0,
-        shieldHits: 0
+        shieldHits: 0,
+        shieldUntil: 0
       };
 
       const player = {
@@ -636,8 +637,9 @@
           const left = ((activeBoosts.slowMoUntil - now) / 1000).toFixed(1);
           badges.push(`<div class="boost-badge boost-slow">❄️ Slow ${left}s</div>`);
         }
-        if (activeBoosts.shieldHits > 0) {
-          badges.push(`<div class="boost-badge boost-shield">🛡️ Shield</div>`);
+        if (activeBoosts.shieldHits > 0 && now < activeBoosts.shieldUntil) {
+          const left = ((activeBoosts.shieldUntil - now) / 1000).toFixed(1);
+          badges.push(`<div class="boost-badge boost-shield">🛡️ Shield ${left}s</div>`);
         }
         boostsBar.innerHTML = badges.join('');
       }
@@ -672,6 +674,7 @@
         activeBoosts.magnetUntil = 0;
         activeBoosts.slowMoUntil = 0;
         activeBoosts.shieldHits = 0;
+        activeBoosts.shieldUntil = 0;
         items = [];
         particles = [];
         floatTexts = [];
@@ -778,14 +781,21 @@
           sfx.boost();
           spawnParticles(item.x, item.y, '#67e8f9', 16);
           addFloatText(item.x, item.y, 'SLOW-MO 5s!', '#a5f3fc');
+        }else if (item.type === 'shield') {
+          activeBoosts.shieldHits = 1;
+          activeBoosts.shieldUntil = now + 7000;
+          sfx.boost();
+          spawnParticles(item.x, item.y, '#60a5fa', 16);
+          addFloatText(item.x, item.y, 'SHIELD 7s!', '#93c5fd');
         } else {
           // Hazard: coal or grinch snowball
-          if (activeBoosts.shieldHits > 0) {
-            activeBoosts.shieldHits -= 1;
+          if (activeBoosts.shieldHits > 0 && now < activeBoosts.shieldUntil) {
+            activeBoosts.shieldHits = 0;
+            activeBoosts.shieldUntil = 0;
             sfx.shieldBreak();
             spawnParticles(item.x, item.y, '#60a5fa', 18);
             addFloatText(item.x, item.y, 'BLOCKED!', '#93c5fd');
-          } else {
+          }else {
             lives -= 1;
             combo = 0;
             sfx.hit();
@@ -924,7 +934,7 @@
         ctx.translate(player.x, player.y);
 
         // Shield aura
-        if (activeBoosts.shieldHits > 0) {
+        if (activeBoosts.shieldHits > 0 && now < activeBoosts.shieldUntil) {
           ctx.beginPath();
           ctx.arc(0, 0, 48, 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(96, 165, 250, 0.22)';
