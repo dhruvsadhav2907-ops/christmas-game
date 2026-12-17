@@ -504,7 +504,8 @@
         magnetUntil: 0,
         slowMoUntil: 0,
         shieldHits: 0,
-        shieldUntil: 0
+        shieldUntil: 0,
+        invulnUntil: 0
       };
 
       const player = {
@@ -572,6 +573,10 @@
         return dynamicPool[0];
       }
 
+      function isShieldActive(now) {
+        return activeBoosts.shieldHits > 0 && now < activeBoosts.shieldUntil;
+      }
+
       function resize() {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         width = window.innerWidth;
@@ -637,7 +642,7 @@
           const left = ((activeBoosts.slowMoUntil - now) / 1000).toFixed(1);
           badges.push(`<div class="boost-badge boost-slow">❄️ Slow ${left}s</div>`);
         }
-        if (activeBoosts.shieldHits > 0 && now < activeBoosts.shieldUntil) {
+        if (isShieldActive(now)) {
           const left = ((activeBoosts.shieldUntil - now) / 1000).toFixed(1);
           badges.push(`<div class="boost-badge boost-shield">🛡️ Shield ${left}s</div>`);
         }
@@ -675,6 +680,7 @@
         activeBoosts.slowMoUntil = 0;
         activeBoosts.shieldHits = 0;
         activeBoosts.shieldUntil = 0;
+        activeBoosts.invulnUntil = 0;
         items = [];
         particles = [];
         floatTexts = [];
@@ -784,15 +790,20 @@
           addFloatText(item.x, item.y, 'SLOW-MO 5s!', '#a5f3fc');
         } else {
           // Hazard: coal or grinch snowball
-          if (activeBoosts.shieldHits > 0 && now < activeBoosts.shieldUntil) {
+          if (now < activeBoosts.invulnUntil) {
+            return; // Ignore overlapping hits during brief grace period
+          }
+          if (isShieldActive(now)) {
             activeBoosts.shieldHits = 0;
             activeBoosts.shieldUntil = 0;
+            activeBoosts.invulnUntil = now + 450; // Prevent simultaneous hit from draining a life
             sfx.shieldBreak();
             spawnParticles(item.x, item.y, '#60a5fa', 18);
             addFloatText(item.x, item.y, 'BLOCKED!', '#93c5fd');
           } else {
             lives -= 1;
             combo = 0;
+            activeBoosts.invulnUntil = now + 300;
             sfx.hit();
             spawnParticles(item.x, item.y, '#ef4444', 18);
             addFloatText(item.x, item.y, '-1 LIFE', '#f87171');
@@ -935,7 +946,7 @@
         ctx.translate(player.x, player.y);
 
         // Shield aura (blue circle)
-        if (activeBoosts.shieldHits > 0 && now < activeBoosts.shieldUntil) {
+        if (isShieldActive(now)) {
           ctx.beginPath();
           ctx.arc(0, 0, 48, 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(96, 165, 250, 0.22)';
@@ -980,14 +991,16 @@
         ctx.globalAlpha = 1;
       }
 
-      function loop(now) {
+      function loop() {
+        const now = performance.now();
         const dt = Math.min(0.05, (now - lastFrame) / 1000 || 0.016);
         lastFrame = now;
         update(dt, now);
         draw(now);
         requestAnimationFrame(loop);
       }
-      requestAnimationFrame((t) => { lastFrame = t; loop(t); });
+      lastFrame = performance.now();
+      requestAnimationFrame(loop);
 
       // Controls: Keyboard
       window.addEventListener('keydown', (e) => {
